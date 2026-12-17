@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+saida/
+spark-warehouse/
+metastore_db/
+derby.log
+node_modules/

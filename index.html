@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recorrência de atendimentos e eficiência operacional — demonstração</title>
+<style>
+:root{--bg:#faf9fc;--card:#fff;--ink:#1f1b2e;--mut:#6b6580;--line:#e5e1ee;--p:#6d4bd1;--p2:#efe9fd;--ok:#1f8a5b;--warn:#b45309;--warnbg:#fff4e0;--bad:#c2410c;--g:#9a94ad}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:30px;line-height:1.2;margin:8px 0 6px}
+h2{font-size:22px;margin:0 0 4px}
+h3{font-size:16px;margin:18px 0 6px}
+p{margin:6px 0}
+.lede{color:var(--mut);font-size:17px;margin-bottom:14px}
+.aviso{background:var(--warnbg);border:1px solid #f1c98a;color:#6b3f06;border-radius:10px;padding:10px 14px;font-size:14px;margin:12px 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 22px 24px;margin:20px 0}
+.etapa{display:inline-block;background:var(--p2);color:var(--p);font-weight:600;font-size:12px;border-radius:99px;padding:2px 10px;letter-spacing:.03em;margin-bottom:6px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fcfbff}
+.kpi b{display:block;font-size:26px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi span b{display:inline;font-size:inherit;color:var(--ink)}
+.up{color:var(--bad)} .down{color:var(--ok)}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 22px;margin:12px 0}
+label{font-size:13px;color:var(--mut);display:block}
+label output{float:right;color:var(--ink);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--p)}
+input[type=number]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}
+button,.chip{font:inherit;cursor:pointer}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font-size:14px;color:var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--p);border-color:var(--p);color:#fff}
+.nota{font-size:13px;color:var(--mut)}
+svg{width:100%;height:auto;display:block}
+svg text{font-family:inherit;fill:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:3px 12px;font-size:13px}
+.chip[aria-pressed=true]{background:var(--p2);border-color:var(--p);color:var(--p);font-weight:600}
+.chip.comum{background:var(--p);color:#fff;border-color:var(--p)}
+.cmp{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.res{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#f4f2fa;border-radius:8px;padding:8px 10px;margin-top:8px;word-break:break-word}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.fluxo{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:12px 0}
+.fluxo div{flex:1 1 150px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fcfbff;font-size:14px}
+.fluxo div b{display:block;color:var(--p);font-size:13px;margin-bottom:2px}
+.fluxo i{align-self:center;color:var(--g);font-style:normal}
+ul.nao li{margin:4px 0}
+footer{color:var(--mut);font-size:13px;margin-top:30px}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Recorrência de atendimentos e eficiência operacional</h1>
+  <p class="lede">Do crescimento de tickets à pergunta certa: quantas <em>pessoas</em> estão pedindo atendimento humano, e quantas vezes cada uma precisa pedir?</p>
+  <div class="aviso"><b>Dados sintéticos.</b> Todos os números desta página vêm de um gerador com semente fixa e não representam nenhum cliente nem resultado real. Os mecanismos (multiplicação na espera, recorrência, comparação de tags) são os do caso; as quantidades, não. O simulador financeiro é uma ferramenta de cenário: <b>nenhuma economia ou redução de transbordo foi medida</b>.</div>
+
+  <!-- 1 -->
+  <section id="crescimento">
+    <span class="etapa">1 · PONTO DE PARTIDA</span>
+    <h2>Os tickets cresceram. E agora?</h2>
+    <p>O primeiro número que chama atenção é o volume de tickets de atendimento humano (transbordos do chatbot) crescendo de um ano para o outro. A leitura imediata é “precisamos de mais gente”. Antes disso, a pergunta é se o crescimento é só reflexo de um canal que cresce.</p>
+    <h3>Hipótese: crescimento natural do canal</h3>
+    <p>Se o canal cresce em torno de 1% a 2% ao mês, o acumulado em 12 meses fica entre 13% e 27%. Mexa no controle: o crescimento absoluto de tickets, sozinho, não diz se há problema.</p>
+    <div class="ctrl"><label>Crescimento mensal do canal <output id="cm-out"></output><input id="cm" type="range" min="0" max="3" step="0.1" value="1.5"></label></div>
+    <div class="grid g3">
+      <div class="kpi"><b id="cm-acum">—</b><span>acumulado em 12 meses, só pelo crescimento do canal (juros compostos)</span></div>
+      <div class="kpi"><b id="cm-ex">—</b><span>tickets/mês depois de 12 meses, partindo de 1.000 (ilustração)</span></div>
+    </div>
+    <p class="nota">Ilustração aritmética: não usa os dados sintéticos. A faixa de 1% a 2% ao mês é a referência do caso real; aqui serve só para mostrar por que o volume absoluto engana.</p>
+  </section>
+
+  <!-- 2 -->
+  <section id="tickets-usuarios">
+    <span class="etapa">2 · A REVELAÇÃO</span>
+    <h2>Ticket não é usuário</h2>
+    <p>Ao separar <b>volume de tickets</b> de <b>usuários únicos</b>, a história muda: o número de pessoas que pedem atendimento pode ficar estável ou até cair enquanto os tickets sobem. O foco passa a ser <b>recorrência</b>.</p>
+    <div id="kpis" class="grid g3"></div>
+    <svg id="svg-tu" viewBox="0 0 760 250" role="img" aria-label="Tickets e usuários únicos em 2025 e 2026 (dados sintéticos)"></svg>
+    <p class="nota">Dados sintéticos, desenhados para que o padrão apareça (mais tickets, menos usuários únicos). Mesmo período do ano (jun–ago) nos dois anos; tickets de retorno que cruzam o fim do período entram no ano em que foram criados.</p>
+  </section>
+
+  <!-- 3A -->
+  <section id="espera">
+    <span class="etapa">3 · DEMONSTRAÇÃO A</span>
+    <h2>Multiplicação de tickets durante a espera</h2>
+    <p>Quando a espera passa de um limite, o chatbot encerra o ticket avisando que a fila está extensa. Se a pessoa pede atendimento de novo, <b>não reabre</b> o anterior: abre um <b>novo</b>. Uma necessidade vira vários registros.</p>
+    <div class="ctrl">
+      <label>Limite de espera antes de encerrar <output id="a-lim-o"></output><input id="a-lim" type="range" min="5" max="30" step="1" value="15"></label>
+      <label>Tempo até haver atendente disponível <output id="a-t-o"></output><input id="a-t" type="range" min="5" max="180" step="5" value="70"></label>
+      <label>Tempo até a pessoa pedir de novo <output id="a-re-o"></output><input id="a-re" type="range" min="1" max="30" step="1" value="5"></label>
+      <label>Tentativas até desistir <output id="a-max-o"></output><input id="a-max" type="range" min="1" max="12" step="1" value="9"></label>
+    </div>
+    <svg id="svg-a" viewBox="0 0 760 210" role="img" aria-label="Linha do tempo de tickets de uma mesma necessidade"></svg>
+    <div class="grid g3" style="margin-top:10px">
+      <div class="kpi"><b id="a-n">—</b><span>tickets gerados por <b>1 pessoa</b> com <b>1 necessidade</b></span></div>
+      <div class="kpi"><b id="a-fim">—</b><span>desfecho</span></div>
+    </div>
+    <p class="nota">Parâmetros hipotéticos. Regra do exemplo: o ticket <i>i</i> começa em (i−1)·(limite + espera até pedir de novo) minutos e é atendido se o atendente ficar disponível antes do limite.</p>
+    <h3>Como isso aparece nos dados sintéticos</h3>
+    <svg id="svg-a2" viewBox="0 0 760 210" role="img" aria-label="Distribuição de tickets por necessidade nos dados sintéticos"></svg>
+    <p class="nota" id="a-nota"></p>
+    <p class="nota">Método usado no repositório: um ticket continua a sequência do anterior se aquele foi encerrado por espera longa e este foi criado até <b>15 min</b> depois do encerramento (parâmetro). É uma reconstrução demonstrativa do mecanismo.</p>
+  </section>
+
+  <!-- 3B -->
+  <section id="temporal">
+    <span class="etapa">4 · DEMONSTRAÇÃO B</span>
+    <h2>Recorrência temporal</h2>
+    <p>“Recorrente” depende da janela de olhar. A mesma pessoa pode ser nova numa lente e recorrente em outra.</p>
+    <div class="tabs" id="lentes" role="group" aria-label="Lente de recorrência"></div>
+    <div class="tabs" id="exemplos" role="group" aria-label="Usuário de exemplo"></div>
+    <svg id="svg-b" viewBox="0 0 760 170" role="img" aria-label="Linha do tempo de tickets de um usuário"></svg>
+    <p id="b-txt" class="nota"></p>
+    <div id="b-num" class="grid g3"></div>
+    <svg id="svg-b2" viewBox="0 0 760 230" role="img" aria-label="Usuários novos e recorrentes por mês (sintético)" style="margin-top:8px"></svg>
+  </section>
+
+  <!-- 3C -->
+  <section id="tags">
+    <span class="etapa">5 · DEMONSTRAÇÃO C</span>
+    <h2>Comparando arrays de tags</h2>
+    <p>Cada ticket tem várias tags (um array). Para saber se dois atendimentos tratam do mesmo assunto, cruza-se os arrays: <code>array_intersect(tags_1, tags_2)</code>. Se sobra algo, <code>mesmo_assunto = 1</code>.</p>
+    <div class="grid g2">
+      <div class="cmp"><b>Primeiro atendimento</b><div class="chips" id="tagsA"></div><label>Fila<select id="filaA"></select></label></div>
+      <div class="cmp"><b>Atendimento posterior</b><div class="chips" id="tagsB"></div><label>Fila<select id="filaB"></select></label></div>
+    </div>
+    <div class="res" id="tags-res"></div>
+    <div class="aviso" style="margin-top:10px"><b>Sinal, não prova.</b> Tag em comum indica possível baixa resolutividade, mas pode ser outro pedido sobre o mesmo tema. É um critério para investigar e priorizar, não para concluir.</div>
+    <h3>Nos dados sintéticos: quanto tempo até o retorno pelo mesmo assunto</h3>
+    <svg id="svg-c" viewBox="0 0 760 210" role="img" aria-label="Retornos pelo mesmo assunto por faixa de dias (sintético)"></svg>
+    <p class="nota">Conta o próximo ticket do mesmo usuário com tag em comum, a partir do último ticket de cada sequência de espera (para não misturar multiplicação com recorrência). <i>Sem retorno</i> = nenhum ticket posterior com tag em comum.</p>
+  </section>
+
+  <!-- 4 -->
+  <section id="simulador">
+    <span class="etapa">6 · SIMULADOR</span>
+    <h2>Simulação financeira de eficiência operacional</h2>
+    <div class="aviso"><b>Cenário hipotético.</b> Mostra quanto custaria o volume de tickets com e sem uma redução percentual. Os valores de entrada abaixo são fictícios e editáveis. <b>Não são resultados medidos</b> e nenhum projeto atribuiu essa economia.</div>
+    <div class="ctrl">
+      <label>Tickets por mês (hoje)<input id="s-t" type="number" min="0" step="500" value="20000"></label>
+      <label>Custo por ticket (R$, fictício)<input id="s-c" type="number" min="0" step="0.5" value="5"></label>
+      <label>Crescimento mensal do volume <output id="s-g-o"></output><input id="s-g" type="range" min="0" max="3" step="0.1" value="1.5"></label>
+      <label>Redução de tickets <output id="s-r-o"></output><input id="s-r" type="range" min="0" max="40" step="1" value="10"></label>
+      <label>Redução começa no mês <output id="s-i-o"></output><input id="s-i" type="range" min="1" max="12" step="1" value="1"></label>
+    </div>
+    <div class="grid g3">
+      <div class="kpi"><b id="s-base">—</b><span>custo em 12 meses sem redução</span></div>
+      <div class="kpi"><b id="s-cen">—</b><span>custo em 12 meses com a redução</span></div>
+      <div class="kpi"><b id="s-dif" class="down">—</b><span>diferença hipotética</span></div>
+    </div>
+    <svg id="svg-s" viewBox="0 0 760 250" role="img" aria-label="Custo mensal projetado com e sem redução"></svg>
+    <h3>Cenários lado a lado (mesmas premissas)</h3>
+    <table id="s-tab"></table>
+    <p class="nota">Cálculo: volume do mês m = tickets × (1+crescimento)^(m−1); com redução, multiplica-se por (1 − redução) a partir do mês de início. O mesmo cálculo existe em Python (<code>src/simulacao.py</code>) e JavaScript (<code>js/simulacao.js</code>), conferidos por teste.</p>
+  </section>
+
+  <!-- 5 -->
+  <section id="executiva">
+    <span class="etapa">7 · COMUNICAÇÃO EXECUTIVA</span>
+    <h2>Das análises à priorização do próximo trimestre</h2>
+    <p>O resultado da investigação foi apresentado a lideranças de operações de atendimento humano e de inovação. O objetivo era transformar achados em decisão: um conjunto de cerca de <b>30 oportunidades de melhoria</b>, com níveis de esforço diferentes, para o cliente avaliar no planejamento trimestral.</p>
+    <div class="fluxo">
+      <div><b>1 · Evolução</b>transbordos e crescimento da base</div><i>→</i>
+      <div><b>2 · Tickets × usuários</b>o volume não é o número de pessoas</div><i>→</i>
+      <div><b>3 · Recorrência</b>no dia, em 30 dias e no período</div><i>→</i>
+      <div><b>4 · Espera</b>uma necessidade, vários tickets</div><i>→</i>
+      <div><b>5 · Mesmo assunto</b>retornos com tags em comum</div><i>→</i>
+      <div><b>6 · ~30 oportunidades</b>classificadas por esforço</div><i>→</i>
+      <div><b>7 · Próximo trimestre</b>priorização no planejamento</div>
+    </div>
+    <h3>Três famílias de achado</h3>
+    <ul>
+      <li><b>Multiplicação na espera:</b> encerramento por fila longa seguido de novo ticket, gerando várias tentativas por necessidade.</li>
+      <li><b>Retorno pelo mesmo assunto:</b> pessoas voltando depois de alguns dias com os mesmos temas, um indício de baixa resolutividade.</li>
+      <li><b>Jornadas e notificações:</b> trechos que levavam ao atendimento humano onde a resolução automatizada era possível, o que também mostrou a necessidade de reestruturar jornadas do chatbot.</li>
+    </ul>
+    <h3>O que esta página <u>não</u> afirma</h3>
+    <ul class="nao">
+      <li>Não há economia financeira medida atribuída ao projeto.</li>
+      <li>Não há redução de transbordos medida: o acompanhamento quantitativo pós-implementação não fez parte do escopo.</li>
+      <li>Os ~R$ 6 por atendimento citados no caso são só uma referência de ordem de grandeza do cliente; o simulador usa um valor fictício editável.</li>
+      <li>Nenhum dos números exibidos aqui é de cliente: são sintéticos.</li>
+    </ul>
+  </section>
+  <footer>Código, testes e documentação no repositório. Dados e números: sintéticos.</footer>
+</div>
+
+<script src="js/dados.js"></script>
+<script src="js/simulacao.js"></script>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var NS="http://www.w3.org/2000/svg";
+var fmtInt=new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0});
+var fmtBRL=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
+var fmtPct=function(v,d){return (v>0?"+":"")+v.toFixed(d===undefined?1:d).replace(".",",")+"%"};
+var D=window.DADOS, EX=window.EXEMPLOS;
+var C={p:"#6d4bd1",g:"#b9b3cc",ok:"#1f8a5b",bad:"#c2410c",ink:"#1f1b2e",mut:"#6b6580",line:"#e5e1ee"};
+
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a||{})e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e}
+function limpa(s){while(s.firstChild)s.removeChild(s.firstChild)}
+function txt(s,x,y,t,o){o=o||{};var e=el("text",{x:x,y:y,"font-size":o.s||12,"text-anchor":o.a||"start","font-weight":o.w||400,fill:o.c||C.ink});e.textContent=t;s.appendChild(e);return e}
+function barras(svg,itens,o){ // itens: [{rotulo,valor,cor,sub}]
+  limpa(svg);var W=760,H=o.h,pad={l:20,r:20,t:24,b:40},max=Math.max.apply(null,itens.map(function(i){return i.valor}))*1.15||1;
+  var bw=(W-pad.l-pad.r)/itens.length;
+  svg.setAttribute("viewBox","0 0 "+W+" "+H);
+  svg.appendChild(el("line",{x1:pad.l,x2:W-pad.r,y1:H-pad.b,y2:H-pad.b,stroke:C.line}));
+  itens.forEach(function(it,i){var h=(H-pad.t-pad.b)*it.valor/max,x=pad.l+i*bw+bw*.2,w=bw*.6;
+    svg.appendChild(el("rect",{x:x,y:H-pad.b-h,width:w,height:h,rx:4,fill:it.cor||C.p}));
+    txt(svg,x+w/2,H-pad.b-h-6,o.fmt?o.fmt(it.valor):fmtInt.format(it.valor),{a:"middle",w:600});
+    txt(svg,x+w/2,H-pad.b+16,it.rotulo,{a:"middle",s:12});
+    if(it.sub)txt(svg,x+w/2,H-pad.b+31,it.sub,{a:"middle",s:11,c:C.mut});});
+}
+
+/* 1 — crescimento natural */
+function atualizaCM(){var g=+$("cm").value;$("cm-out").textContent=g.toFixed(1).replace(".",",")+"% ao mês";
+  var f=Math.pow(1+g/100,12);$("cm-acum").textContent=fmtPct((f-1)*100);$("cm-ex").textContent=fmtInt.format(1000*f)}
+$("cm").addEventListener("input",atualizaCM);atualizaCM();
+
+/* 2 — tickets x usuários */
+(function(){
+  var a=D.tickets_vs_usuarios.por_ano,v=D.tickets_vs_usuarios.variacao_pct;
+  var k=$("kpis");
+  [["Tickets",v.tickets,"sobe"],["Usuários únicos",v.usuarios_unicos,"cai"],["Tickets por usuário",v.tickets_por_usuario,"sobe"]].forEach(function(x){
+    var d=document.createElement("div");d.className="kpi";
+    d.innerHTML="<b class='"+(x[1]>0?"up":"down")+"'>"+fmtPct(x[1])+"</b><span>"+x[0]+" · 2026 vs 2025 (sintético)</span>";k.appendChild(d)});
+  var s=$("svg-tu");limpa(s);s.setAttribute("viewBox","0 0 760 250");
+  var grupos=[["Tickets","tickets"],["Usuários únicos","usuarios_unicos"]],max=Math.max(a[2025].tickets,a[2026].tickets)*1.15;
+  grupos.forEach(function(g,gi){var x0=60+gi*350;
+    [2025,2026].forEach(function(ano,i){var val=a[ano][g[1]],h=170*val/max,x=x0+i*110;
+      s.appendChild(el("rect",{x:x,y:210-h,width:90,height:h,rx:5,fill:i?C.p:C.g}));
+      txt(s,x+45,210-h-6,fmtInt.format(val),{a:"middle",w:600});txt(s,x+45,228,String(ano),{a:"middle"})});
+    txt(s,x0+100,18,g[0],{a:"middle",w:600,s:14})});
+  s.appendChild(el("line",{x1:40,x2:740,y1:210,y2:210,stroke:C.line}));
+})();
+
+/* 3A — multiplicação na espera */
+function simulaEspera(L,T,R,max){var tickets=[],i,ini;
+  for(i=1;i<=max;i++){ini=(i-1)*(L+R);
+    if(T<=ini+L){tickets.push({ini:ini,fim:T,ok:true});return {tickets:tickets,desfecho:"atendido"}}
+    tickets.push({ini:ini,fim:ini+L,ok:false})}
+  return {tickets:tickets,desfecho:"desistiu"}}
+function atualizaA(){
+  var L=+$("a-lim").value,T=+$("a-t").value,R=+$("a-re").value,M=+$("a-max").value;
+  $("a-lim-o").textContent=L+" min";$("a-t-o").textContent=T+" min";$("a-re-o").textContent=R+" min";$("a-max-o").textContent=M;
+  var r=simulaEspera(L,T,R,M),s=$("svg-a");limpa(s);
+  var total=Math.max(T,r.tickets[r.tickets.length-1].fim,10)*1.04,x0=70,w=670;
+  var rows=Math.min(r.tickets.length,12),rh=Math.min(16,170/rows);
+  var X=function(m){return x0+w*m/total};
+  r.tickets.forEach(function(t,i){var y=14+i*(rh+2);
+    txt(s,x0-8,y+rh-3,"#"+(i+1),{a:"end",s:11,c:C.mut});
+    s.appendChild(el("rect",{x:X(t.ini),y:y,width:Math.max(2,X(t.fim)-X(t.ini)),height:rh,rx:3,fill:t.ok?C.ok:C.bad,opacity:t.ok?1:.85}))});
+  var ya=14+rows*(rh+2)+6;
+  s.appendChild(el("line",{x1:X(T),x2:X(T),y1:6,y2:ya,stroke:C.p,"stroke-dasharray":"4 3"}));
+  txt(s,X(T),ya+14,"atendente disponível ("+T+" min)",{a:X(T)>600?"end":"middle",s:11,c:C.p});
+  txt(s,x0,ya+30,"0 min",{s:11,c:C.mut});txt(s,x0+w,ya+30,Math.round(total)+" min",{a:"end",s:11,c:C.mut});
+  s.setAttribute("viewBox","0 0 760 "+(ya+38));
+  $("a-n").textContent=r.tickets.length;
+  $("a-fim").textContent=r.desfecho==="atendido"?"atendido no ticket #"+r.tickets.length:"desistiu após "+M+" tentativas";
+}
+["a-lim","a-t","a-re","a-max"].forEach(function(i){$(i).addEventListener("input",atualizaA)});atualizaA();
+(function(){
+  var d=D.espera.distribuicao_tickets_por_sequencia,ks=Object.keys(d).map(Number).sort(function(a,b){return a-b});
+  barras($("svg-a2"),ks.map(function(k){return {rotulo:k+(k===1?" ticket":" tickets"),valor:d[k],cor:k===1?C.g:C.p}}),{h:210});
+  $("a-nota").textContent="Sintético: "+fmtInt.format(D.espera.sequencias_multiplicadas)+" de "+fmtInt.format(D.espera.sequencias)+" necessidades geraram mais de um ticket; isso equivale a "+fmtInt.format(D.espera.tickets_extras)+" tickets extras ("+D.espera.pct_tickets_extras.toString().replace(".",",")+"% do total) e a maior sequência teve "+D.espera.maximo_tickets_em_uma_sequencia+" tickets.";
+})();
+
+/* 3B — recorrência temporal */
+var LENTES=[["dia","Mesmo dia"],["30","Até 30 dias"],["todo","Período todo"],["mes","Novo × recorrente por mês"]];
+var lente="dia",exSel=0;
+function dt(s){return new Date(s).getTime()}
+function classifica(ts,lente){ // retorna lista com papel de cada ticket
+  var t0=dt(ts[0].t);
+  return ts.map(function(t,i){if(i===0)return "primeiro";var d=(dt(t.t)-t0)/864e5;
+    if(lente==="dia")return new Date(t.t).toDateString()===new Date(ts[0].t).toDateString()?"retorno":"fora";
+    if(lente==="30")return d<=30?"retorno":"fora";
+    return "retorno"})}
+function desenhaB(){
+  var ex=EX[exSel],ts=ex.tickets,s=$("svg-b");limpa(s);
+  var papel=lente==="mes"?ts.map(function(t,i){return i===0?"primeiro":"retorno"}):classifica(ts,lente);
+  var t0=dt(ts[0].t),t1=dt(ts[ts.length-1].t),span=Math.max(t1-t0,3600e3),x0=40,w=680,mesmoDia=span<864e5;
+  var X=function(t){return x0+w*(ts.length===1?0:(t-t0)/span)};
+  s.appendChild(el("line",{x1:x0,x2:x0+w,y1:90,y2:90,stroke:C.line,"stroke-width":2}));
+  if(lente==="30"&&span>=864e5){var xj=Math.min(x0+w,X(t0+30*864e5));s.appendChild(el("rect",{x:x0,y:60,width:xj-x0,height:60,fill:C.p,opacity:.07}));txt(s,xj-4,56,"janela de 30 dias",{a:"end",s:11,c:C.p})}
+  var cor={primeiro:C.ink,retorno:C.p,fora:C.g};
+  ts.forEach(function(t,i){var x=X(dt(t.t));
+    s.appendChild(el("circle",{cx:x,cy:90,r:i===0?9:7,fill:cor[papel[i]]}));
+    txt(s,x,90+(i%2?28:-16),new Date(t.t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}),{a:"middle",s:10,c:C.mut})});
+  [[C.ink,"primeiro ticket",0],[C.p,"conta como retorno nesta lente",150],[C.g,"fora da lente",400]].forEach(function(l){
+    s.appendChild(el("circle",{cx:x0+5+l[2],cy:146,r:5,fill:l[0]}));txt(s,x0+16+l[2],150,l[1],{s:12,c:C.mut})});
+  var n=papel.filter(function(p){return p==="retorno"}).length;
+  $("b-txt").textContent=lente==="mes"?"Na visão mensal, o primeiro ticket do mês é “novo” e os seguintes do mesmo mês são “recorrentes”.":ex.nome+": "+ts.length+" ticket(s); "+n+" contam como retorno nesta lente.";
+}
+(function(){
+  var L=$("lentes"),E=$("exemplos");
+  LENTES.forEach(function(l){var b=document.createElement("button");b.textContent=l[1];b.setAttribute("aria-pressed",l[0]===lente);
+    b.onclick=function(){lente=l[0];Array.prototype.forEach.call(L.children,function(c,i){c.setAttribute("aria-pressed",LENTES[i][0]===lente)});mostraB()};L.appendChild(b)});
+  EX.forEach(function(e,i){var b=document.createElement("button");b.textContent=e.nome;b.setAttribute("aria-pressed",i===exSel);
+    b.onclick=function(){exSel=i;Array.prototype.forEach.call(E.children,function(c,j){c.setAttribute("aria-pressed",j===exSel)});mostraB()};E.appendChild(b)});
+})();
+function mostraB(){
+  desenhaB();var n=$("b-num");n.innerHTML="";
+  var c=function(t,tx){var d=document.createElement("div");d.className="kpi";d.innerHTML="<b>"+t+"</b><span>"+tx+"</span>";n.appendChild(d)};
+  var j=D.janela_30_dias,p=D.usuarios_periodo_todo,r=D.recorrencia_diaria;
+  if(lente==="dia"){c(fmtInt.format(r.com_retorno),"combinações usuário-dia com retorno no mesmo dia (de "+fmtInt.format(r.usuario_dia)+")");c(fmtInt.format(j.com_retorno_mesmo_dia),"usuários com ao menos um retorno no mesmo dia do primeiro ticket")}
+  else if(lente==="30"){c(fmtInt.format(j.com_retorno_ate_30_dias),"usuários com retorno em até 30 dias (dias seguintes ao primeiro ticket) · sintético");c(fmtInt.format(j.usuarios),"usuários no total")}
+  else if(lente==="todo"){c(fmtInt.format(p.com_mais_de_um_ticket),"usuários com mais de um ticket no período todo · sintético");c((100*p.com_mais_de_um_ticket/p.usuarios).toFixed(1).replace(".",",")+"%","dos "+fmtInt.format(p.usuarios)+" usuários")}
+  else{c(fmtInt.format(D.mensal.reduce(function(a,m){return a+m.usuarios_recorrentes},0)),"usuários-mês recorrentes (2+ tickets no mesmo mês) · sintético")}
+  var s=$("svg-b2");s.style.display=lente==="mes"?"block":"none";
+  if(lente==="mes"){limpa(s);var M=D.mensal.filter(function(m){return m.tickets>100}),max=Math.max.apply(null,M.map(function(m){return m.usuarios_unicos}))*1.15,bw=680/M.length;
+    M.forEach(function(m,i){var x=40+i*bw+bw*.18,w=bw*.64,hN=190*(m.usuarios_unicos-m.usuarios_recorrentes)/max,hR=190*m.usuarios_recorrentes/max;
+      s.appendChild(el("rect",{x:x,y:205-hN,width:w,height:hN,fill:C.g}));s.appendChild(el("rect",{x:x,y:205-hN-hR,width:w,height:hR,fill:C.p}));
+      txt(s,x+w/2,222,m.mes,{a:"middle",s:10,c:C.mut});txt(s,x+w/2,205-hN-hR-5,fmtInt.format(m.usuarios_unicos),{a:"middle",s:10})});
+    txt(s,40,12,"■ novos no mês   ",{s:11,c:C.mut});txt(s,150,12,"■ recorrentes no mês (sintético)",{s:11,c:C.p})}
+}
+mostraB();
+
+/* 3C — tags */
+var TAGS=["acesso","cobranca","cadastro","plano","suporte_tecnico","cancelamento","pedido","reembolso","duvida_geral"],FILAS=["fila_geral","fila_financeiro","fila_suporte"];
+var selA={cadastro:1,plano:1},selB={plano:1,reembolso:1};
+function chips(id,sel){var c=$(id);c.innerHTML="";TAGS.forEach(function(t){var b=document.createElement("button");b.className="chip";b.textContent=t;
+  b.setAttribute("aria-pressed",!!sel[t]);b.onclick=function(){if(sel[t])delete sel[t];else sel[t]=1;atualizaTags()};c.appendChild(b)})}
+function atualizaTags(){
+  chips("tagsA",selA);chips("tagsB",selB);
+  var a=TAGS.filter(function(t){return selA[t]}),b=TAGS.filter(function(t){return selB[t]}),i=a.filter(function(t){return selB[t]});
+  Array.prototype.forEach.call($("tagsA").children,function(x){if(selA[x.textContent]&&selB[x.textContent])x.classList.add("comum")});
+  Array.prototype.forEach.call($("tagsB").children,function(x){if(selB[x.textContent]&&selA[x.textContent])x.classList.add("comum")});
+  var fa=$("filaA").value,fb=$("filaB").value,q=function(l){return "["+l.join(", ")+"]"};
+  $("tags-res").innerHTML="tags_em_comum = array_intersect("+q(a)+", "+q(b)+") = <b>"+q(i)+"</b><br>mesmo_assunto = size(tags_em_comum) &gt; 0 → <b>"+(i.length?1:0)+"</b><br>mesma_fila = ("+fa+" == "+fb+") → <b>"+(fa===fb?1:0)+"</b>";
+}
+[["filaA",0],["filaB",1]].forEach(function(f){var s=$(f[0]);FILAS.forEach(function(x,i){var o=document.createElement("option");o.textContent=x;o.value=x;if(i===f[1])o.selected=true;s.appendChild(o)});s.onchange=atualizaTags});
+atualizaTags();
+(function(){var m=D.mesmo_assunto;
+  barras($("svg-c"),[["Mesmo dia","mesmo_dia"],["1 a 7 dias","1_a_7_dias"],["8 a 30 dias","8_a_30_dias"],["Mais de 30 dias","mais_de_30_dias"],["Sem retorno","sem_retorno"]].map(function(k,i){return {rotulo:k[0],valor:m[k[1]],cor:i===4?C.g:C.p}}),{h:210})})();
+
+/* 6 — simulador */
+function atualizaSim(){
+  var T=+$("s-t").value,Cu=+$("s-c").value,g=+$("s-g").value,r=+$("s-r").value,ini=+$("s-i").value;
+  $("s-g-o").textContent=g.toFixed(1).replace(".",",")+"% ao mês";$("s-r-o").textContent=r+"%";$("s-i-o").textContent="mês "+ini;
+  var p=Simulacao.projeta(T,Cu,g,r,12,ini);
+  $("s-base").textContent=fmtBRL.format(p.custo_base);$("s-cen").textContent=fmtBRL.format(p.custo_cenario);$("s-dif").textContent=fmtBRL.format(p.diferenca);
+  var s=$("svg-s");limpa(s);var max=p.meses[p.meses.length-1].custo_base*1.1||1,x0=60,w=680,y0=200,h=170;
+  var X=function(m){return x0+w*(m-1)/11},Y=function(v){return y0-h*v/max};
+  [0,.5,1].forEach(function(f){var v=max/1.1*f;s.appendChild(el("line",{x1:x0,x2:x0+w,y1:Y(v),y2:Y(v),stroke:C.line}));txt(s,x0-6,Y(v)+4,fmtBRL.format(v),{a:"end",s:10,c:C.mut})});
+  var linha=function(chave,cor,dash){var d=p.meses.map(function(m,i){return (i?"L":"M")+X(m.mes)+" "+Y(m[chave])}).join(" ");s.appendChild(el("path",{d:d,fill:"none",stroke:cor,"stroke-width":2.5,"stroke-dasharray":dash||""}))};
+  linha("custo_base",C.g,"6 4");linha("custo_cenario",C.p);
+  p.meses.forEach(function(m){txt(s,X(m.mes),y0+16,String(m.mes),{a:"middle",s:10,c:C.mut})});
+  txt(s,x0,242,"mês",{s:10,c:C.mut});txt(s,x0+60,242,"- - sem redução",{s:11,c:C.mut});txt(s,x0+200,242,"— com redução",{s:11,c:C.p});
+  var t=$("s-tab");t.innerHTML="<tr><th>Redução</th><th>Custo 12 meses</th><th>Diferença</th><th>Tickets evitados</th></tr>";
+  [0,5,10,15,20].forEach(function(rp){var q=Simulacao.projeta(T,Cu,g,rp,12,ini);var tr=document.createElement("tr");
+    tr.innerHTML="<td>"+rp+"%</td><td>"+fmtBRL.format(q.custo_cenario)+"</td><td>"+fmtBRL.format(q.diferenca)+"</td><td>"+fmtInt.format(q.tickets_evitados)+"</td>";t.appendChild(tr)});
+}
+["s-t","s-c","s-g","s-r","s-i"].forEach(function(i){$(i).addEventListener("input",atualizaSim)});atualizaSim();
+})();
+</script>
+</body>
+</html>
